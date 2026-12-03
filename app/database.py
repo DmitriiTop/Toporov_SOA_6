@@ -50,3 +50,15 @@ def get_order(order_id):
         "SELECT * FROM orders WHERE order_id = %s",
         (order_id,)
     ).one()
+
+
+def get_last_timestamp(product_id):
+    row = session.execute(
+        """
+        SELECT last_timestamp FROM last_product_events
+        WHERE product_id = %s
+        """,
+        (product_id,)
+    ).one()
+
+    return row.last_timestamp if row else None

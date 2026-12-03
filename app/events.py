@@ -1,13 +1,15 @@
 import json
+from datetime import datetime
 
-from cassandra.query import BatchStatement
+from cassandra.query import BatchStatement, BatchType
 
 from database import (
     session,
     is_processed,
     get_inventory,
     get_totals,
-    get_order
+    get_order,
+    get_last_timestamp
 )
 
 
@@ -46,6 +48,40 @@ def process_event(event):
     product = event.get("product_id")
     zone = event.get("zone_id")
     quantity = event.get("quantity")
+    event_time = datetime.fromisoformat(
+        event["timestamp"].replace("Z", "+00:00")
+    )
+
+    if event_time.tzinfo is None:
+        raise ValueError("Timestamp must contain timezone")
+
+    timestamp = int(event_time.timestamp() * 1_000_000)
+
+    products = set()
+
+    if event_type == "ORDER_CREATED":
+        products = {
+            item["product_id"] for item in event["items"]
+        }
+
+    elif event_type == "ORDER_COMPLETED":
+        order = get_order(event["order_id"])
+
+        if order is not None:
+            products = {
+                item["product_id"]
+                for item in json.loads(order.items)
+            }
+
+    elif product:
+        products.add(product)
+
+    for product_id in products:
+        last_timestamp = get_last_timestamp(product_id)
+
+        if last_timestamp is not None and timestamp <= last_timestamp:
+            print(f"Outdated event ignored: {event_id}")
+            return
 
     if event_type == "PRODUCT_RECEIVED":
         change(product, zone, positive(quantity), 0)
@@ -130,7 +166,7 @@ def process_event(event):
     else:
         raise ValueError(f"Unknown event type: {event_type}")
 
-    batch = BatchStatement()
+    batch = BatchStatement(batch_type=BatchType.LOGGED)
     totals = {}
 
     for (product_id, zone_id), (da, dr) in changes.items():
@@ -194,5 +230,15 @@ def process_event(event):
         "INSERT INTO processed_events (event_id) VALUES (%s)",
         (event_id,)
     )
+
+    for product_id in products:
+        batch.add(
+            """
+            INSERT INTO last_product_events
+            (product_id, last_timestamp)
+            VALUES (%s, %s)
+            """,
+            (product_id, timestamp)
+        )
 
     session.execute(batch)

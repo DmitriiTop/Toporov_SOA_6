@@ -37,3 +37,8 @@ CREATE TABLE IF NOT EXISTS orders (
 CREATE TABLE IF NOT EXISTS processed_events (
     event_id text PRIMARY KEY
 );
+
+CREATE TABLE IF NOT EXISTS last_product_events (
+    product_id text PRIMARY KEY,
+    last_timestamp bigint
+);
