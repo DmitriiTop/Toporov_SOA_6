@@ -1,0 +1,2 @@
+confluent-kafka[avro]==2.8.2
+cassandra-driver==3.29.2
