@@ -42,10 +42,11 @@ services:
       timeout: 5s
       retries: 20
 
-  cassandra:
+  cassandra-1:
     image: cassandra:4.1
-    container_name: cassandra
+    container_name: cassandra-1
     environment:
+      CASSANDRA_SEEDS: cassandra-1
       MAX_HEAP_SIZE: 512M
       HEAP_NEWSIZE: 128M
     volumes:
@@ -56,14 +57,54 @@ services:
       timeout: 10s
       retries: 30
 
+  cassandra-2:
+    image: cassandra:4.1
+    container_name: cassandra-2
+    depends_on:
+      cassandra-1:
+        condition: service_healthy
+    environment:
+      CASSANDRA_SEEDS: cassandra-1
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    volumes:
+      - cassandra_data_2:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES'"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+
+  cassandra-3:
+    image: cassandra:4.1
+    container_name: cassandra-3
+    depends_on:
+      cassandra-2:
+        condition: service_healthy
+    environment:
+      CASSANDRA_SEEDS: cassandra-1
+      MAX_HEAP_SIZE: 512M
+      HEAP_NEWSIZE: 128M
+    volumes:
+      - cassandra_data_3:/var/lib/cassandra
+    healthcheck:
+      test: ["CMD-SHELL", "cqlsh -e 'DESCRIBE KEYSPACES'"]
+      interval: 15s
+      timeout: 10s
+      retries: 30
+
   cassandra-init:
     image: cassandra:4.1
     depends_on:
-      cassandra:
+      cassandra-1:
+        condition: service_healthy
+      cassandra-2:
+        condition: service_healthy
+      cassandra-3:
         condition: service_healthy
     volumes:
       - ./cassandra/init.cql:/init.cql:ro
-    command: ["cqlsh", "cassandra", "-f", "/init.cql"]
+    command: ["cqlsh", "cassandra-1", "-f", "/init.cql"]
 
   consumer:
     build: .
@@ -80,3 +121,5 @@ services:
 volumes:
   kafka_data:
   cassandra_data:
+  cassandra_data_2:
+  cassandra_data_3:

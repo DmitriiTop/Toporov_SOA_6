@@ -1,7 +1,13 @@
 CREATE KEYSPACE IF NOT EXISTS warehouse
 WITH replication = {
-    'class': 'SimpleStrategy',
-    'replication_factor': 1
+    'class': 'NetworkTopologyStrategy',
+    'datacenter1': 3
+};
+
+ALTER KEYSPACE warehouse
+WITH replication = {
+    'class': 'NetworkTopologyStrategy',
+    'datacenter1': 3
 };
 
 USE warehouse;

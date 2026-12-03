@@ -1,6 +1,21 @@
-from cassandra.cluster import Cluster
+from cassandra import ConsistencyLevel
+from cassandra.cluster import (
+    Cluster,
+    ExecutionProfile,
+    EXEC_PROFILE_DEFAULT
+)
 
-cluster = Cluster(["cassandra"])
+profile = ExecutionProfile(
+    consistency_level=ConsistencyLevel.QUORUM
+)
+
+cluster = Cluster(
+    ["cassandra-1", "cassandra-2", "cassandra-3"],
+    execution_profiles={
+        EXEC_PROFILE_DEFAULT: profile
+    }
+)
+
 session = cluster.connect("warehouse")
 
 

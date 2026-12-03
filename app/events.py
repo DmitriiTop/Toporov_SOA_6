@@ -1,5 +1,6 @@
 import json
 from datetime import datetime
+from cassandra import ConsistencyLevel
 
 from cassandra.query import BatchStatement, BatchType
 
@@ -166,7 +167,10 @@ def process_event(event):
     else:
         raise ValueError(f"Unknown event type: {event_type}")
 
-    batch = BatchStatement(batch_type=BatchType.LOGGED)
+    batch = BatchStatement(
+        batch_type=BatchType.LOGGED,
+        consistency_level=ConsistencyLevel.QUORUM
+    )
     totals = {}
 
     for (product_id, zone_id), (da, dr) in changes.items():
